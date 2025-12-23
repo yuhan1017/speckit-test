@@ -5,6 +5,11 @@
 **Status**: Draft  
 **Input**: User description: "$ARGUMENTS"
 
+<!--
+  NOTE: Per constitution principle IV, specification documents SHOULD be written in Chinese
+  if that is the project's documentation language. The template structure remains the same.
+-->
+
 ## User Scenarios & Testing *(mandatory)*
 
 <!--

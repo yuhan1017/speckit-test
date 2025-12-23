@@ -31,6 +31,18 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
+<!--
+  ACTION REQUIRED: Fill in based on `.specify/memory/constitution.md` principles.
+  Example gates for the current constitution (Vue 3 frontend-only project):
+  
+  - [ ] Principle I: 前端單一架構 - Feature is frontend-only (no backend code)
+  - [ ] Principle II: TypeScript 強型別 - All data models defined with interface/type (no `any`)
+  - [ ] Principle III: IndexedDB 資料持久化 - Data persistence uses IndexedDB exclusively
+  - [ ] Principle IV: 中文規格文件 - Specification documents written in Chinese
+  
+  Adjust these gates based on the actual principles in your constitution file.
+-->
+
 [Gates determined based on constitution file]
 
 ## Project Structure
@@ -56,7 +68,7 @@ specs/[###-feature]/
 -->
 
 ```text
-# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
+# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT - for backend/CLI projects)
 src/
 ├── models/
 ├── services/
@@ -68,7 +80,22 @@ tests/
 ├── integration/
 └── unit/
 
-# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
+# [REMOVE IF UNUSED] Option 2: Frontend-only Vue 3 project (per constitution principle I)
+src/
+├── components/      # Vue 元件
+├── composables/     # 可重用邏輯 (Composition API)
+├── stores/          # Pinia stores
+├── types/           # TypeScript 型別定義 (per constitution principle II)
+├── utils/           # 工具函式
+├── db/              # IndexedDB 存取層 (per constitution principle III)
+├── views/           # 路由頁面
+└── router/          # Vue Router 配置
+
+tests/
+├── unit/
+└── integration/
+
+# [REMOVE IF UNUSED] Option 3: Web application (when "frontend" + "backend" detected)
 backend/
 ├── src/
 │   ├── models/
@@ -83,7 +110,7 @@ frontend/
 │   └── services/
 └── tests/
 
-# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
+# [REMOVE IF UNUSED] Option 4: Mobile + API (when "iOS/Android" detected)
 api/
 └── [same as backend above]
 
