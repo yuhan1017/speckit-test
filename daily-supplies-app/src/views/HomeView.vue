@@ -176,6 +176,7 @@
                     </svg>
                   </button>
                   <button 
+                    @click="handlePurchase(supply)"
                     class="text-blue-600 hover:text-blue-800 p-1.5 rounded hover:bg-blue-50 transition-colors"
                     title="購買"
                   >
@@ -198,6 +199,16 @@
       </div>
     </div>
     
+    <!-- 購買對話框 -->
+    <PurchaseDialog
+      v-if="purchaseModal.show && purchaseModal.supply?.id !== undefined"
+      :is-open="purchaseModal.show"
+      :daily-supply-id="purchaseModal.supply!.id!"
+      :default-budget="purchaseModal.supply?.budget"
+      @close="closePurchaseModal"
+      @success="handlePurchaseSuccess"
+    />
+    
     <!-- 庫存調整對話框 -->
     <StockAdjustment
       v-if="adjustmentModal.show"
@@ -210,15 +221,22 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, computed, reactive } from 'vue';
+import { onMounted, computed, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { useDailySupplyStore } from '@/stores/dailySupplyStore';
+import { useDailySupplies } from '@/composables/useDailySupplies';
 import { useCategoryStore } from '@/stores/categoryStore';
 import StockAdjustment from '@/components/StockAdjustment.vue';
+import PurchaseDialog from '@/components/PurchaseDialog.vue';
 import type { DailySupply, DailySupplyWithMetrics, StockStatus } from '@/types';
 
 const router = useRouter();
-const dailySupplyStore = useDailySupplyStore();
+const { 
+  suppliesWithMetrics, 
+  loadSupplies,
+  deleteSupply: deleteSupplyAction,
+  loading,
+  error
+} = useDailySupplies();
 const categoryStore = useCategoryStore();
 
 // State
@@ -232,18 +250,35 @@ const adjustmentModal = reactive<{
   mode: 'use'
 });
 
+const purchaseModal = reactive<{
+  show: boolean;
+  supply: DailySupply | null;
+}>({
+  show: false,
+  supply: null
+});
+
+const allSuppliesWithMetrics = ref<DailySupplyWithMetrics[]>([]);
+
 // Type guard
 function hasMetrics(supply: DailySupply | DailySupplyWithMetrics): supply is DailySupplyWithMetrics {
   return 'metrics' in supply;
 }
 
 // Computed
-const filteredSupplies = computed(() => dailySupplyStore.filteredSupplies);
+const filteredSupplies = computed(() => {
+  const selectedCategoryId = categoryStore.selectedCategoryId;
+  
+  if (selectedCategoryId === undefined || selectedCategoryId === null) {
+    return allSuppliesWithMetrics.value;
+  }
+  
+  return allSuppliesWithMetrics.value.filter(supply => supply.categoryId === selectedCategoryId);
+});
+
 const displaySupplies = computed(() => filteredSupplies.value);
 const categories = computed(() => categoryStore.categories);
 const selectedCategoryId = computed(() => categoryStore.selectedCategoryId);
-const loading = computed(() => dailySupplyStore.loading);
-const error = computed(() => dailySupplyStore.error);
 
 // 統計數據
 const totalCount = computed(() => filteredSupplies.value.length);
@@ -272,34 +307,45 @@ async function handleDelete(supplyId: number) {
   }
   
   try {
-    await dailySupplyStore.deleteSupply(supplyId);
+    await deleteSupplyAction(supplyId);
+    await refreshSupplies();
   } catch (e) {
     console.error('刪除失敗:', e);
   }
 }
 
-function handleAdjustStock(supply: DailySupply) {
-  adjustmentModal.supply = supply;
-  adjustmentModal.mode = 'use';
-  adjustmentModal.show = true;
-}
-
-async function handleAdjustmentSubmit(newStock: number) {
+async function handleAdjustmentSubmit(_newStock: number) {
   if (!adjustmentModal.supply || adjustmentModal.supply.id === undefined) {
     return;
   }
   
-  try {
-    await dailySupplyStore.adjustSupplyStock(adjustmentModal.supply.id, newStock);
-    closeAdjustmentModal();
-  } catch (e) {
-    console.error('調整庫存失敗:', e);
-  }
+  closeAdjustmentModal();
+  await refreshSupplies();
 }
 
 function closeAdjustmentModal() {
   adjustmentModal.show = false;
   adjustmentModal.supply = null;
+}
+
+function handlePurchase(supply: DailySupply) {
+  purchaseModal.supply = supply;
+  purchaseModal.show = true;
+}
+
+function closePurchaseModal() {
+  purchaseModal.show = false;
+  purchaseModal.supply = null;
+}
+
+async function handlePurchaseSuccess() {
+  closePurchaseModal();
+  await refreshSupplies();
+}
+
+async function refreshSupplies() {
+  await loadSupplies();
+  allSuppliesWithMetrics.value = await suppliesWithMetrics.value;
 }
 
 function getCategoryName(supply: DailySupply | DailySupplyWithMetrics): string {
@@ -355,6 +401,6 @@ function getStatusText(status: StockStatus): string {
 // Lifecycle
 onMounted(async () => {
   await categoryStore.fetchCategories();
-  await dailySupplyStore.fetchSupplies();
+  await refreshSupplies();
 });
 </script>

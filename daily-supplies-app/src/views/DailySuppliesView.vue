@@ -4,7 +4,7 @@
       <h1 class="title">日用品庫存管理</h1>
       <div class="header-actions">
         <button class="btn btn-primary" @click="showAddDialog = true">
-          新增日用品
+          新增品項
         </button>
       </div>
     </div>
