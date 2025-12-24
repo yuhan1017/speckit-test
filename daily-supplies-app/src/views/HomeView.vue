@@ -1,34 +1,202 @@
 <template>
-  <div class="max-w-7xl mx-auto px-5 py-4">
-    <header class="flex justify-between items-center mb-8 pb-5 border-b-2 border-gray-200">
-      <h1 class="text-3xl font-bold text-gray-900">日用品庫存管理</h1>
-      <div class="flex items-center gap-4">
-        <div v-if="suppliesNeedingReorder.length > 0" class="bg-yellow-100 text-yellow-800 px-4 py-2 rounded border border-yellow-300 text-sm font-medium">
-          ⚠️ {{ suppliesNeedingReorder.length }} 項物品需要補充
+  <div class="max-w-7xl mx-auto px-5 py-8">
+    <!-- 頂部標題區 -->
+    <header class="mb-8">
+      <div class="flex items-start justify-between mb-2">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-gray-800 rounded flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-2xl font-bold text-gray-900">個人日用品庫存管理</h1>
+            <p class="text-sm text-gray-500 mt-1">透過購買記錄自動追蹤庫存，輕鬆掌握日用品使用狀況</p>
+          </div>
         </div>
-        <router-link to="/add" class="bg-blue-500 hover:bg-blue-700 text-white px-5 py-2.5 rounded font-medium transition-colors whitespace-nowrap">
-          新增物品
+        <router-link 
+          to="/add" 
+          class="bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap flex items-center gap-2"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          新增日用品
         </router-link>
       </div>
     </header>
+
+    <!-- 統計卡片區 -->
+    <div class="grid grid-cols-4 gap-5 mb-8">
+      <!-- 總計品項 -->
+      <div class="bg-white rounded-lg border border-gray-200 p-5">
+        <div class="text-sm text-gray-600 mb-1">總計品項</div>
+        <div class="text-3xl font-bold text-gray-900">{{ totalCount }}</div>
+      </div>
+      
+      <!-- 正常 -->
+      <div class="bg-white rounded-lg border border-gray-200 p-5">
+        <div class="text-sm text-gray-600 mb-1">正常</div>
+        <div class="text-3xl font-bold text-green-600">{{ normalCount }}</div>
+      </div>
+      
+      <!-- 即將用完 -->
+      <div class="bg-white rounded-lg border border-gray-200 p-5">
+        <div class="text-sm text-gray-600 mb-1">即將用完</div>
+        <div class="text-3xl font-bold text-orange-600">{{ runningLowCount }}</div>
+      </div>
+      
+      <!-- 需要補充 -->
+      <div class="bg-white rounded-lg border border-gray-200 p-5">
+        <div class="text-sm text-gray-600 mb-1">需要補充</div>
+        <div class="text-3xl font-bold text-red-600">{{ needRestockCount }}</div>
+      </div>
+    </div>
     
     <div v-if="error" class="bg-red-500 text-white px-5 py-3 rounded mb-5">
       {{ error }}
     </div>
-    
-    <CategoryFilter
-      :categories="categories"
-      :selected-category-id="selectedCategoryId"
-      @update:selected-category-id="handleCategoryChange"
-    />
-    
-    <DailySupplyList
-      :supplies="filteredSupplies"
-      :loading="loading"
-      @edit="handleEdit"
-      @delete="handleDelete"
-      @adjust-stock="handleAdjustStock"
-    />
+
+    <!-- 日用品清單區 -->
+    <div class="bg-white rounded-lg border border-gray-200">
+      <!-- 清單標題和篩選 -->
+      <div class="p-5 border-b border-gray-200">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-gray-900">日用品清單</h2>
+            <p class="text-sm text-gray-500 mt-1">系統會根據購買記錄和剩餘天數自動計算剩餘天數和狀態</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <label class="text-sm text-gray-600">篩選分類：</label>
+            <select 
+              :value="selectedCategoryId"
+              @change="handleCategoryChange(($event.target as HTMLSelectElement).value ? Number(($event.target as HTMLSelectElement).value) : undefined)"
+              class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 bg-gray-50"
+            >
+              <option :value="undefined">全部</option>
+              <option v-for="category in categories" :key="category.id" :value="category.id">
+                {{ category.name }}
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 表格 -->
+      <div class="overflow-x-auto">
+        <table class="w-full">
+          <thead class="bg-gray-50 border-b border-gray-200">
+            <tr>
+              <th class="px-5 py-3 text-left text-xs font-semibold text-gray-700">品項名稱</th>
+              <th class="px-5 py-3 text-left text-xs font-semibold text-gray-700">分類</th>
+              <th class="px-5 py-3 text-left text-xs font-semibold text-gray-700">剩餘天數</th>
+              <th class="px-5 py-3 text-left text-xs font-semibold text-gray-700">剩餘比例</th>
+              <th class="px-5 py-3 text-left text-xs font-semibold text-gray-700">最近購買日期</th>
+              <th class="px-5 py-3 text-left text-xs font-semibold text-gray-700">狀態</th>
+              <th class="px-5 py-3 text-left text-xs font-semibold text-gray-700">操作</th>
+            </tr>
+          </thead>
+          <tbody v-if="!loading">
+            <tr 
+              v-for="supply in displaySupplies" 
+              :key="supply.id"
+              class="border-b border-gray-200 hover:bg-gray-50 transition-colors"
+            >
+              <td class="px-5 py-4 text-sm text-gray-900">{{ supply.name }}</td>
+              <td class="px-5 py-4 text-sm">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                  {{ getCategoryName(supply) }}
+                </span>
+              </td>
+              <td class="px-5 py-4 text-sm">
+                <template v-if="hasMetrics(supply)">
+                  <div class="flex flex-col gap-0.5">
+                    <span :class="supply.metrics.remainingDays < 0 ? 'font-semibold text-red-600' : 'text-gray-900'">
+                      {{ supply.metrics.remainingDays }} 天
+                    </span>
+                    <span class="text-xs text-gray-500">
+                      共 {{ supply.metrics.totalAvailableDays }} 天
+                    </span>
+                  </div>
+                </template>
+                <span v-else class="text-gray-400">-</span>
+              </td>
+              <td class="px-5 py-4 text-sm">
+                <template v-if="hasMetrics(supply)">
+                  <div class="flex items-center gap-2">
+                    <div class="flex-1 bg-gray-200 rounded-full h-2 max-w-[100px]">
+                      <div 
+                        class="h-2 rounded-full transition-all"
+                        :class="getProgressBarClass(supply.metrics.remainingPercentage)"
+                        :style="{ width: `${Math.min(supply.metrics.remainingPercentage, 100)}%` }"
+                      ></div>
+                    </div>
+                    <span class="text-gray-900 font-medium">{{ supply.metrics.remainingPercentage.toFixed(1) }}%</span>
+                  </div>
+                </template>
+                <span v-else class="text-gray-400">-</span>
+              </td>
+              <td class="px-5 py-4 text-sm text-gray-600">
+                <template v-if="hasMetrics(supply)">
+                  {{ formatDate(supply.metrics.lastPurchaseDate) }}
+                </template>
+                <span v-else class="text-gray-400">-</span>
+              </td>
+              <td class="px-5 py-4 text-sm">
+                <template v-if="hasMetrics(supply)">
+                  <span 
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+                    :class="getStatusBadgeClass(supply.metrics.status)"
+                  >
+                    <span class="w-1.5 h-1.5 rounded-full mr-1.5" :class="getStatusDotClass(supply.metrics.status)"></span>
+                    {{ getStatusText(supply.metrics.status) }}
+                  </span>
+                </template>
+                <span v-else class="text-gray-400">-</span>
+              </td>
+              <td class="px-5 py-4 text-sm">
+                <div class="flex items-center gap-2">
+                  <button 
+                    @click="handleEdit(supply)"
+                    class="text-gray-600 hover:text-gray-900 p-1.5 rounded hover:bg-gray-100 transition-colors"
+                    title="編輯"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                  </button>
+                  <button 
+                    v-if="supply.id !== undefined"
+                    @click="handleDelete(supply.id)"
+                    class="text-red-600 hover:text-red-800 p-1.5 rounded hover:bg-red-50 transition-colors"
+                    title="刪除"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                  <button 
+                    class="text-blue-600 hover:text-blue-800 p-1.5 rounded hover:bg-blue-50 transition-colors"
+                    title="購買"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+          <tbody v-else>
+            <tr>
+              <td colspan="7" class="px-5 py-8 text-center text-gray-500">
+                載入中...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
     
     <!-- 庫存調整對話框 -->
     <StockAdjustment
@@ -46,10 +214,8 @@ import { onMounted, computed, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { useDailySupplyStore } from '@/stores/dailySupplyStore';
 import { useCategoryStore } from '@/stores/categoryStore';
-import DailySupplyList from '@/components/DailySupplyList.vue';
-import CategoryFilter from '@/components/CategoryFilter.vue';
 import StockAdjustment from '@/components/StockAdjustment.vue';
-import type { DailySupply } from '@/types';
+import type { DailySupply, DailySupplyWithMetrics, StockStatus } from '@/types';
 
 const router = useRouter();
 const dailySupplyStore = useDailySupplyStore();
@@ -66,13 +232,30 @@ const adjustmentModal = reactive<{
   mode: 'use'
 });
 
+// Type guard
+function hasMetrics(supply: DailySupply | DailySupplyWithMetrics): supply is DailySupplyWithMetrics {
+  return 'metrics' in supply;
+}
+
 // Computed
 const filteredSupplies = computed(() => dailySupplyStore.filteredSupplies);
-const suppliesNeedingReorder = computed(() => dailySupplyStore.suppliesNeedingReorder);
+const displaySupplies = computed(() => filteredSupplies.value);
 const categories = computed(() => categoryStore.categories);
 const selectedCategoryId = computed(() => categoryStore.selectedCategoryId);
 const loading = computed(() => dailySupplyStore.loading);
 const error = computed(() => dailySupplyStore.error);
+
+// 統計數據
+const totalCount = computed(() => filteredSupplies.value.length);
+const normalCount = computed(() => 
+  filteredSupplies.value.filter(s => !hasMetrics(s) || s.metrics.status === 'normal').length
+);
+const runningLowCount = computed(() => 
+  filteredSupplies.value.filter(s => hasMetrics(s) && s.metrics.status === 'running-low').length
+);
+const needRestockCount = computed(() => 
+  filteredSupplies.value.filter(s => hasMetrics(s) && (s.metrics.status === 'need-restock' || s.metrics.status === 'depleted')).length
+);
 
 // Methods
 function handleCategoryChange(categoryId: number | undefined) {
@@ -97,12 +280,12 @@ async function handleDelete(supplyId: number) {
 
 function handleAdjustStock(supply: DailySupply) {
   adjustmentModal.supply = supply;
-  adjustmentModal.mode = 'use'; // 預設為使用模式
+  adjustmentModal.mode = 'use';
   adjustmentModal.show = true;
 }
 
 async function handleAdjustmentSubmit(newStock: number) {
-  if (!adjustmentModal.supply) {
+  if (!adjustmentModal.supply || adjustmentModal.supply.id === undefined) {
     return;
   }
   
@@ -117,6 +300,56 @@ async function handleAdjustmentSubmit(newStock: number) {
 function closeAdjustmentModal() {
   adjustmentModal.show = false;
   adjustmentModal.supply = null;
+}
+
+function getCategoryName(supply: DailySupply | DailySupplyWithMetrics): string {
+  if (hasMetrics(supply) && supply.category) {
+    return supply.category.name;
+  }
+  const category = categories.value.find(c => c.id === supply.categoryId);
+  return category?.name || '未分類';
+}
+
+function formatDate(date: Date | null): string {
+  if (!date) return '-';
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return d.toLocaleDateString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit' });
+}
+
+function getProgressBarClass(percentage: number): string {
+  if (percentage <= 20) return 'bg-red-500';
+  if (percentage <= 50) return 'bg-orange-500';
+  return 'bg-green-500';
+}
+
+function getStatusBadgeClass(status: StockStatus): string {
+  const classes = {
+    'depleted': 'bg-red-100 text-red-800',
+    'need-restock': 'bg-orange-100 text-orange-800',
+    'running-low': 'bg-yellow-100 text-yellow-800',
+    'normal': 'bg-green-100 text-green-800'
+  };
+  return classes[status];
+}
+
+function getStatusDotClass(status: StockStatus): string {
+  const classes = {
+    'depleted': 'bg-red-500',
+    'need-restock': 'bg-orange-500',
+    'running-low': 'bg-yellow-500',
+    'normal': 'bg-green-500'
+  };
+  return classes[status];
+}
+
+function getStatusText(status: StockStatus): string {
+  const texts = {
+    'depleted': '已用完',
+    'need-restock': '需補充',
+    'running-low': '即將用完',
+    'normal': '正常'
+  };
+  return texts[status];
 }
 
 // Lifecycle

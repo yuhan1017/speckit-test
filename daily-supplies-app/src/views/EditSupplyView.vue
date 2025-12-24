@@ -72,10 +72,12 @@ async function handleSubmit(data: UpdateDailySupplyInput) {
   
   try {
     error.value = null;
-    await updateSupply(supply.value.id, data);
-    
-    // 更新成功，返回首頁
-    router.push('/');
+    if (supply.value.id !== undefined) {
+      await updateSupply(supply.value.id, data);
+      
+      // 更新成功，返回首頁
+      router.push('/');
+    }
   } catch (e) {
     error.value = e instanceof Error ? e.message : '更新失敗';
     console.error('更新物品錯誤:', e);

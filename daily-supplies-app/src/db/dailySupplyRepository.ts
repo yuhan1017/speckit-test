@@ -9,7 +9,7 @@ export const dailySupplyRepository = {
   /**
    * 建立新的日用品
    */
-  async create(input: CreateDailySupplyInput): Promise<number> {
+  async create(input: CreateDailySupplyInput): Promise<number | undefined> {
     const now = new Date();
     const supply: Omit<DailySupply, 'id'> = {
       ...input,

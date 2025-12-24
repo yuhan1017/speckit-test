@@ -28,10 +28,10 @@ const { createSupply } = useDailySupplies();
 
 const error = ref<string | null>(null);
 
-async function handleSubmit(data: CreateDailySupplyInput) {
+async function handleSubmit(data: CreateDailySupplyInput | Partial<CreateDailySupplyInput>) {
   try {
     error.value = null;
-    await createSupply(data);
+    await createSupply(data as CreateDailySupplyInput);
     
     // 新增成功，返回首頁
     router.push('/');

@@ -1,107 +1,118 @@
 // src/utils/validation.ts
 
 /**
- * 驗證日用品名稱（長度 1-100 字元，不可為空白）
+ * 表單驗證工具函式
  */
-export function validateDailySupplyName(name: string): { valid: boolean; error?: string } {
-  const trimmed = name.trim();
-  
-  if (trimmed.length === 0) {
-    return { valid: false, error: '名稱不可為空白' };
-  }
-  
-  if (trimmed.length > 100) {
-    return { valid: false, error: '名稱長度不可超過 100 字元' };
-  }
-  
-  return { valid: true };
+
+/**
+ * 驗證數字是否為正數（> 0）
+ * @param value 要驗證的值
+ * @returns 是否有效
+ */
+export function validatePositiveNumber(value: number): boolean {
+  return typeof value === 'number' && !isNaN(value) && value > 0;
 }
 
 /**
- * 驗證庫存數量（必須 >= 0 且為整數）
+ * 驗證數字是否為正整數（> 0 且為整數）
+ * @param value 要驗證的值
+ * @returns 是否有效
  */
-export function validateStockQuantity(quantity: number): { valid: boolean; error?: string } {
-  if (quantity < 0) {
-    return { valid: false, error: '庫存數量不可為負數' };
-  }
-  
-  if (!Number.isInteger(quantity)) {
-    return { valid: false, error: '庫存數量必須為整數' };
-  }
-  
-  return { valid: true };
+export function validatePositiveInteger(value: number): boolean {
+  return validatePositiveNumber(value) && Number.isInteger(value);
 }
 
 /**
- * 驗證扣減數量（必須 <= 目前庫存）
+ * 驗證字串是否非空
+ * @param value 要驗證的值
+ * @returns 是否有效
  */
-export function validateDeduction(currentStock: number, deductionAmount: number): { valid: boolean; error?: string } {
-  if (deductionAmount > currentStock) {
-    return { 
-      valid: false, 
-      error: `扣減數量不可超過目前庫存（${currentStock}）` 
-    };
-  }
-  
-  if (deductionAmount < 0) {
-    return { valid: false, error: '扣減數量不可為負數' };
-  }
-  
-  return { valid: true };
+export function validateNonEmptyString(value: string): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
 }
 
 /**
- * 驗證品牌（長度 <= 50 字元）
+ * 驗證日期物件是否有效
+ * @param value 要驗證的值
+ * @returns 是否有效
  */
-export function validateBrand(brand?: string): { valid: boolean; error?: string } {
-  if (brand && brand.length > 50) {
-    return { valid: false, error: '品牌長度不可超過 50 字元' };
-  }
-  
-  return { valid: true };
+export function validateDate(value: Date): boolean {
+  return value instanceof Date && !isNaN(value.getTime());
 }
 
 /**
- * 驗證規格（長度 <= 100 字元）
+ * 驗證字串長度
+ * @param value 要驗證的值
+ * @param minLength 最小長度
+ * @param maxLength 最大長度
+ * @returns 是否有效
  */
-export function validateSpecification(specification?: string): { valid: boolean; error?: string } {
-  if (specification && specification.length > 100) {
-    return { valid: false, error: '規格長度不可超過 100 字元' };
-  }
-  
-  return { valid: true };
+export function validateStringLength(
+  value: string,
+  minLength: number = 0,
+  maxLength: number = Infinity
+): boolean {
+  if (!validateNonEmptyString(value)) return false;
+  const trimmed = value.trim();
+  return trimmed.length >= minLength && trimmed.length <= maxLength;
 }
 
 /**
- * 驗證備註（長度 <= 500 字元）
+ * 淨化輸入文字（防止 XSS，移除前後空白）
+ * @param value 要淨化的值
+ * @returns 淨化後的值
  */
-export function validateNotes(notes?: string): { valid: boolean; error?: string } {
-  if (notes && notes.length > 500) {
-    return { valid: false, error: '備註長度不可超過 500 字元' };
-  }
-  
-  return { valid: true };
+export function sanitizeInput(value?: string): string | undefined {
+  if (!value) return undefined;
+
+  // 移除前後空白
+  let sanitized = value.trim();
+
+  // 防止 XSS：移除 HTML 標籤和腳本
+  sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+  sanitized = sanitized.replace(/<[^>]*>/g, '');
+
+  // 轉義特殊字元
+  sanitized = sanitized
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;')
+    .replace(/\//g, '&#x2F;');
+
+  return sanitized || undefined;
 }
 
 /**
- * 驗證日期格式（ISO 8601 YYYY-MM-DD）
+ * 淨化數字輸入
+ * @param value 要淨化的值
+ * @returns 淨化後的數字或 undefined
  */
-export function validateDate(date?: string): { valid: boolean; error?: string } {
-  if (!date) {
-    return { valid: true };
+export function sanitizeNumber(value: any): number | undefined {
+  if (value === null || value === undefined || value === '') {
+    return undefined;
   }
-  
-  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-  
-  if (!dateRegex.test(date)) {
-    return { valid: false, error: '日期格式必須為 YYYY-MM-DD' };
+
+  const num = Number(value);
+  return isNaN(num) ? undefined : num;
+}
+
+/**
+ * 驗證扣除數量（檢查是否超過現有庫存）
+ * @param currentStock 目前庫存
+ * @param deduction 要扣除的數量
+ * @returns 驗證結果
+ */
+export function validateDeduction(currentStock: number, deduction: number): { valid: boolean; error?: string } {
+  if (deduction <= 0) {
+    return { valid: false, error: '扣除數量必須大於 0' };
   }
-  
-  // 驗證是否為有效日期
-  const parsedDate = new Date(date);
-  if (isNaN(parsedDate.getTime())) {
-    return { valid: false, error: '無效的日期' };
+
+  if (deduction > currentStock) {
+    return { valid: false, error: `扣除數量不能超過目前庫存 (${currentStock})` };
   }
-  
+
   return { valid: true };
 }
+

@@ -34,7 +34,7 @@ export const categoryRepository = {
   /**
    * 建立新類別
    */
-  async create(input: CreateCategoryInput): Promise<number> {
+  async create(input: CreateCategoryInput): Promise<number | undefined> {
     return await db.categories.add(input as Category);
   },
 

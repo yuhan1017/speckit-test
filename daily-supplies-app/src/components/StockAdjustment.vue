@@ -55,12 +55,12 @@
             <strong>調整後庫存:</strong> 
             <span 
               class="font-semibold"
-              :class="newStock <= supply.reorderPoint ? 'text-red-600' : ''"
+              :class="newStock <= (supply.reorderPoint || 0) ? 'text-red-600' : ''"
             >
               {{ newStock }}
             </span>
           </p>
-          <p v-if="newStock <= supply.reorderPoint" class="text-amber-600 text-sm mt-2">
+          <p v-if="supply.reorderPoint && newStock <= supply.reorderPoint" class="text-amber-600 text-sm mt-2">
             ⚠️ 調整後庫存將低於或等於補貨點
           </p>
         </div>
@@ -112,10 +112,11 @@ const error = ref<string>('');
 
 // Computed
 const newStock = computed(() => {
+  const currentStock = props.supply.currentStock || 0;
   if (props.mode === 'use') {
-    return props.supply.currentStock - quantity.value;
+    return currentStock - quantity.value;
   } else {
-    return props.supply.currentStock + quantity.value;
+    return currentStock + quantity.value;
   }
 });
 
@@ -134,7 +135,8 @@ function validateQuantity() {
   
   // 使用模式：檢查是否超過庫存
   if (props.mode === 'use') {
-    const result = validateDeduction(props.supply.currentStock, quantity.value);
+    const currentStock = props.supply.currentStock || 0;
+    const result = validateDeduction(currentStock, quantity.value);
     if (!result.valid) {
       error.value = result.error || '';
     }

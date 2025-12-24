@@ -1,385 +1,442 @@
 <template>
-  <form @submit.prevent="handleSubmit" class="max-w-5xl mx-auto p-5">
-    <h2 class="mb-6 text-2xl font-semibold text-gray-800">
+  <div class="daily-supply-form p-6 bg-white rounded-lg shadow-sm">
+    <h2 class="text-2xl font-bold mb-6 text-gray-800">
       {{ mode === 'create' ? '新增日用品' : '編輯日用品' }}
     </h2>
-    
-    <!-- Grid 佈局：手機單欄，平板兩欄，桌面三欄 -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-      <!-- 名稱 (必填) -->
-      <div>
-        <label for="name" class="block mb-1 font-medium text-gray-600">
-          名稱 <span class="text-red-600">*</span>
-        </label>
-        <input 
-          id="name" 
-          v-model="formData.name" 
-          type="text" 
-          placeholder="例如：牙膏"
-          @blur="validateName"
-          class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          :class="{ 'border-red-600': errors.name }"
-        />
-        <p v-if="errors.name" class="mt-1 text-xs text-red-600">{{ errors.name }}</p>
-        <p v-if="duplicateWarning" class="mt-1 text-xs text-amber-600">{{ duplicateWarning }}</p>
+
+    <form @submit.prevent="handleSubmit" class="space-y-6">
+      <!-- 基本資訊 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 品項名稱 (必填) -->
+        <div>
+          <label for="name" class="block text-sm font-medium text-gray-700 mb-1">
+            品項名稱 <span class="text-red-600">*</span>
+          </label>
+          <input
+            id="name"
+            v-model="formData.name"
+            type="text"
+            placeholder="例如：牙膏"
+            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            :class="{ 'border-red-500': errors.name }"
+          />
+          <p v-if="errors.name" class="mt-1 text-xs text-red-600">{{ errors.name }}</p>
+        </div>
+
+        <!-- 分類 (必填) -->
+        <div>
+          <label for="categoryId" class="block text-sm font-medium text-gray-700 mb-1">
+            分類 <span class="text-red-600">*</span>
+          </label>
+          <div class="flex gap-2">
+            <select
+              id="categoryId"
+              v-model.number="formData.categoryId"
+              class="flex-1 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              :class="{ 'border-red-500': errors.categoryId }"
+            >
+              <option :value="undefined">請選擇分類</option>
+              <option v-for="cat in categories" :key="cat.id" :value="cat.id">
+                {{ cat.name }}
+              </option>
+            </select>
+            <button
+              type="button"
+              @click="showAddCategoryDialog = true"
+              class="px-3 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors"
+              title="新增分類"
+            >
+              +
+            </button>
+          </div>
+          <p v-if="errors.categoryId" class="mt-1 text-xs text-red-600">{{ errors.categoryId }}</p>
+        </div>
       </div>
 
-      <!-- 類別 (必填) -->
+      <!-- 消耗品與數值 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- 是否為消耗品 (必填) -->
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">
+            是否為消耗品 <span class="text-red-600">*</span>
+          </label>
+          <div class="flex gap-4 items-center h-10">
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" v-model="formData.isConsumable" :value="true" class="cursor-pointer" />
+              <span>是</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" v-model="formData.isConsumable" :value="false" class="cursor-pointer" />
+              <span>否</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 預算 (必填) -->
+        <div>
+          <label for="budget" class="block text-sm font-medium text-gray-700 mb-1">
+            預算 <span class="text-red-600">*</span>
+          </label>
+          <input
+            id="budget"
+            v-model.number="formData.budget"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="例如：100"
+            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            :class="{ 'border-red-500': errors.budget }"
+          />
+          <p v-if="errors.budget" class="mt-1 text-xs text-red-600">{{ errors.budget }}</p>
+        </div>
+
+        <!-- 使用天數 (必填) -->
+        <div>
+          <label for="usageDays" class="block text-sm font-medium text-gray-700 mb-1">
+            使用天數 <span class="text-red-600">*</span>
+          </label>
+          <input
+            id="usageDays"
+            v-model.number="formData.usageDays"
+            type="number"
+            min="1"
+            step="1"
+            placeholder="例如：30"
+            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            :class="{ 'border-red-500': errors.usageDays }"
+          />
+          <p v-if="errors.usageDays" class="mt-1 text-xs text-red-600">{{ errors.usageDays }}</p>
+        </div>
+      </div>
+
+      <!-- 品牌與規格 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 品牌 (選填) -->
+        <div>
+          <label for="brand" class="block text-sm font-medium text-gray-700 mb-1">
+            品牌
+          </label>
+          <input
+            id="brand"
+            v-model="formData.brand"
+            type="text"
+            placeholder="例如：高露潔"
+            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          />
+        </div>
+
+        <!-- 規格 (選填) -->
+        <div>
+          <label for="spec" class="block text-sm font-medium text-gray-700 mb-1">
+            規格
+          </label>
+          <input
+            id="spec"
+            v-model="formData.spec"
+            type="text"
+            placeholder="例如：120g"
+            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          />
+        </div>
+      </div>
+
+      <!-- 備註 -->
       <div>
-        <label for="categoryId" class="block mb-1 font-medium text-gray-600">
-          類別 <span class="text-red-600">*</span>
+        <label for="notes" class="block text-sm font-medium text-gray-700 mb-1">
+          備註
         </label>
-        <select 
-          id="categoryId" 
-          v-model.number="formData.categoryId"
-          class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          :class="{ 'border-red-600': errors.categoryId }"
+        <textarea
+          id="notes"
+          v-model="formData.notes"
+          rows="3"
+          placeholder="例如：薄荷口味"
+          class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
+        ></textarea>
+      </div>
+
+      <!-- 計算結果預覽 (僅顯示) -->
+      <div v-if="formData.budget > 0 && formData.usageDays > 0" class="p-4 bg-blue-50 rounded-md">
+        <p class="text-sm text-gray-700">
+          <span class="font-medium">每日預算：</span>
+          {{ dailyBudget.toFixed(2) }} 元/天
+        </p>
+      </div>
+
+      <!-- 按鈕 -->
+      <div class="flex gap-3 justify-end">
+        <button
+          type="button"
+          @click="$emit('cancel')"
+          class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 transition-colors"
         >
-          <option :value="undefined">請選擇類別</option>
-          <option v-for="cat in categories" :key="cat.id" :value="cat.id">
-            {{ cat.name }}
-          </option>
-        </select>
-        <p v-if="errors.categoryId" class="mt-1 text-xs text-red-600">{{ errors.categoryId }}</p>
+          取消
+        </button>
+        <button
+          type="submit"
+          :disabled="!isValid || submitting"
+          class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+        >
+          {{ mode === 'create' ? '新增' : '儲存' }}
+        </button>
       </div>
+    </form>
 
-      <!-- 是否為消耗品 (必填) -->
-      <div>
-        <label class="block mb-1 font-medium text-gray-600">
-          是否為消耗品 <span class="text-red-600">*</span>
-        </label>
-        <div class="flex gap-5 h-[38px] items-center">
-          <label class="flex items-center gap-1.5 font-normal cursor-pointer">
-            <input type="radio" v-model="formData.isConsumable" :value="true" class="cursor-pointer" />
-            是
-          </label>
-          <label class="flex items-center gap-1.5 font-normal cursor-pointer">
-            <input type="radio" v-model="formData.isConsumable" :value="false" class="cursor-pointer" />
-            否
-          </label>
+    <!-- 新增分類對話框 -->
+    <div v-if="showAddCategoryDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white rounded-lg p-6 w-full max-w-md">
+        <h3 class="text-xl font-bold mb-4">新增分類</h3>
+        <div class="space-y-4">
+          <div>
+            <label for="newCategoryName" class="block text-sm font-medium text-gray-700 mb-1">
+              分類名稱 <span class="text-red-600">*</span>
+            </label>
+            <input
+              id="newCategoryName"
+              v-model="newCategoryName"
+              type="text"
+              placeholder="例如：清潔用品"
+              class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label for="newCategoryDesc" class="block text-sm font-medium text-gray-700 mb-1">
+              說明
+            </label>
+            <input
+              id="newCategoryDesc"
+              v-model="newCategoryDesc"
+              type="text"
+              placeholder="例如：家居清潔相關物品"
+              class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div class="flex gap-3 justify-end">
+            <button
+              type="button"
+              @click="cancelAddCategory"
+              class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 transition-colors"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              @click="handleAddCategory"
+              :disabled="!newCategoryName.trim()"
+              class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+            >
+              新增
+            </button>
+          </div>
         </div>
       </div>
     </div>
-
-    <!-- Grid 佈局：庫存、預算、購買日期 -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-      <!-- 庫存 (選填) -->
-      <div>
-        <label for="currentStock" class="block mb-1 font-medium text-gray-600">庫存</label>
-        <input 
-          id="currentStock" 
-          v-model.number="formData.currentStock" 
-          type="number" 
-          min="0"
-          placeholder="預設為 0"
-          class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          :class="{ 'border-red-600': errors.currentStock }"
-        />
-        <p v-if="errors.currentStock" class="mt-1 text-xs text-red-600">{{ errors.currentStock }}</p>
-      </div>
-
-      <!-- 預算 (選填) -->
-      <div>
-        <label for="budget" class="block mb-1 font-medium text-gray-600">預算</label>
-        <input 
-          id="budget" 
-          v-model.number="formData.budget" 
-          type="number" 
-          min="0"
-          step="0.01"
-          placeholder="例如：100.50"
-          class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          :class="{ 'border-red-600': errors.budget }"
-        />
-        <p v-if="errors.budget" class="mt-1 text-xs text-red-600">{{ errors.budget }}</p>
-      </div>
-
-      <!-- 購買日期 (選填) -->
-      <div>
-        <label for="purchaseDate" class="block mb-1 font-medium text-gray-600">購買日期</label>
-        <input 
-          id="purchaseDate" 
-          v-model="formData.purchaseDate" 
-          type="date"
-          class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          :class="{ 'border-red-600': errors.purchaseDate }"
-        />
-        <p v-if="errors.purchaseDate" class="mt-1 text-xs text-red-600">{{ errors.purchaseDate }}</p>
-      </div>
-    </div>
-
-    <!-- Grid 佈局：品牌、規格 (兩欄) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-      <!-- 品牌 (選填) -->
-      <div>
-        <label for="brand" class="block mb-1 font-medium text-gray-600">品牌</label>
-        <input 
-          id="brand" 
-          v-model="formData.brand" 
-          type="text" 
-          placeholder="例如：高露潔"
-          class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          :class="{ 'border-red-600': errors.brand }"
-        />
-        <p v-if="errors.brand" class="mt-1 text-xs text-red-600">{{ errors.brand }}</p>
-      </div>
-
-      <!-- 規格 (選填) -->
-      <div>
-        <label for="specification" class="block mb-1 font-medium text-gray-600">規格</label>
-        <input 
-          id="specification" 
-          v-model="formData.specification" 
-          type="text" 
-          placeholder="例如：120g"
-          class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          :class="{ 'border-red-600': errors.specification }"
-        />
-        <p v-if="errors.specification" class="mt-1 text-xs text-red-600">{{ errors.specification }}</p>
-      </div>
-    </div>
-
-    <!-- 備註 (全寬) -->
-    <div class="mb-6">
-      <label for="notes" class="block mb-1 font-medium text-gray-600">備註</label>
-      <textarea 
-        id="notes" 
-        v-model="formData.notes" 
-        rows="3"
-        placeholder="例如：薄荷口味"
-        class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
-        :class="{ 'border-red-600': errors.notes }"
-      ></textarea>
-      <p v-if="errors.notes" class="mt-1 text-xs text-red-600">{{ errors.notes }}</p>
-    </div>
-
-    <!-- 操作按鈕 -->
-    <div class="flex gap-3 justify-end mt-6">
-      <button 
-        type="button" 
-        @click="$emit('cancel')" 
-        class="px-5 py-2.5 border-0 rounded text-sm cursor-pointer bg-gray-400 text-white hover:bg-gray-500 transition-colors"
-      >
-        取消
-      </button>
-      <button 
-        type="submit" 
-        :disabled="!isValid" 
-        class="px-5 py-2.5 border-0 rounded text-sm cursor-pointer bg-blue-500 text-white hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
-      >
-        {{ mode === 'create' ? '新增' : '儲存' }}
-      </button>
-    </div>
-  </form>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
+import type { DailySupply } from '@/types';
+import type { CreateDailySupplyInput, UpdateDailySupplyInput } from '@/types/forms/dailySupplyForm';
 import { useCategoryStore } from '@/stores/categoryStore';
+import { useCategories } from '@/composables/useCategories';
 import { useDailySupplies } from '@/composables/useDailySupplies';
-import type { DailySupply, CreateDailySupplyInput } from '@/types';
-import { 
-  validateDailySupplyName, 
-  validateStockQuantity, 
-  validateBrand, 
-  validateSpecification, 
-  validateNotes, 
-  validateDate 
-} from '@/utils/validation';
-import { DEFAULT_STOCK, DEFAULT_REORDER_POINT } from '@/utils/constants';
+import { validateNonEmptyString, validatePositiveNumber, validatePositiveInteger } from '@/utils/validation';
 
 // Props
 interface Props {
-  modelValue?: DailySupply;
   mode: 'create' | 'edit';
+  initialData?: DailySupply;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  mode: 'create'
+});
 
 // Emits
 interface Emits {
-  (event: 'submit', value: CreateDailySupplyInput): void;
+  (event: 'submit', data: CreateDailySupplyInput | UpdateDailySupplyInput): void;
   (event: 'cancel'): void;
-  (event: 'validation-change', isValid: boolean): void;
 }
 
 const emit = defineEmits<Emits>();
 
 // Composables
 const categoryStore = useCategoryStore();
-const { checkDuplicateName } = useDailySupplies();
+const { createCategory } = useCategories();
+const { createSupply, updateSupply } = useDailySupplies();
 
 // State
 const formData = reactive<CreateDailySupplyInput>({
   name: '',
-  categoryId: undefined as unknown as number,
+  categoryId: 0,
   isConsumable: true,
-  currentStock: DEFAULT_STOCK,
-  reorderPoint: DEFAULT_REORDER_POINT,
-  budget: undefined,
+  budget: 0,
+  usageDays: 0,
   brand: undefined,
-  specification: undefined,
-  purchaseDate: undefined,
+  spec: undefined,
   notes: undefined
 });
 
 const errors = reactive<Record<string, string>>({});
-const duplicateWarning = ref('');
+const submitting = ref(false);
+
+// 新增分類對話框
+const showAddCategoryDialog = ref(false);
+const newCategoryName = ref('');
+const newCategoryDesc = ref('');
 
 // Computed
 const categories = computed(() => categoryStore.categories);
 
-const isValid = computed(() => {
-  return formData.name.trim().length > 0 
-    && formData.categoryId !== undefined 
-    && Object.keys(errors).length === 0;
+const dailyBudget = computed(() => {
+  if (formData.budget > 0 && formData.usageDays > 0) {
+    return formData.budget / formData.usageDays;
+  }
+  return 0;
 });
 
-// Methods
-async function validateName() {
-  const result = validateDailySupplyName(formData.name);
-  
-  if (!result.valid) {
-    errors.name = result.error || '';
-    duplicateWarning.value = '';
-    return;
-  }
-  
-  delete errors.name;
-  
-  // 檢查同名物品
-  const excludeId = props.mode === 'edit' && props.modelValue ? props.modelValue.id : undefined;
-  const hasDuplicate = await checkDuplicateName(formData.name, excludeId);
-  
-  if (hasDuplicate) {
-    duplicateWarning.value = '已有同名物品，建議填寫品牌或規格以便區分';
-  } else {
-    duplicateWarning.value = '';
+const isValid = computed(() => {
+  return (
+    formData.name.trim().length > 0 &&
+    formData.categoryId > 0 &&
+    formData.budget > 0 &&
+    formData.usageDays > 0 &&
+    Number.isInteger(formData.usageDays) &&
+    Object.keys(errors).length === 0
+  );
+});
+
+// Methods - Validation
+function validateField(field: keyof CreateDailySupplyInput) {
+  switch (field) {
+    case 'name':
+      if (!validateNonEmptyString(formData.name)) {
+        errors.name = '品項名稱不能為空';
+      } else if (formData.name.length > 100) {
+        errors.name = '品項名稱不能超過100字';
+      } else {
+        delete errors.name;
+      }
+      break;
+    
+    case 'categoryId':
+      if (!formData.categoryId || formData.categoryId <= 0) {
+        errors.categoryId = '請選擇分類';
+      } else {
+        delete errors.categoryId;
+      }
+      break;
+    
+    case 'budget':
+      if (!validatePositiveNumber(formData.budget)) {
+        errors.budget = '預算必須大於 0';
+      } else {
+        delete errors.budget;
+      }
+      break;
+    
+    case 'usageDays':
+      if (!validatePositiveInteger(formData.usageDays)) {
+        errors.usageDays = '使用天數必須為大於 0 的整數';
+      } else {
+        delete errors.usageDays;
+      }
+      break;
   }
 }
 
-function validateStock() {
-  const result = validateStockQuantity(formData.currentStock);
-  
-  if (!result.valid) {
-    errors.currentStock = result.error || '';
-  } else {
-    delete errors.currentStock;
-  }
-}
-
-function validateBudget() {
-  if (formData.budget !== undefined && formData.budget < 0) {
-    errors.budget = '預算不能為負數';
-  } else {
-    delete errors.budget;
-  }
-}
-
-function validateBrandField() {
-  const result = validateBrand(formData.brand);
-  
-  if (!result.valid) {
-    errors.brand = result.error || '';
-  } else {
-    delete errors.brand;
-  }
-}
-
-function validateSpecificationField() {
-  const result = validateSpecification(formData.specification);
-  
-  if (!result.valid) {
-    errors.specification = result.error || '';
-  } else {
-    delete errors.specification;
-  }
-}
-
-function validateNotesField() {
-  const result = validateNotes(formData.notes);
-  
-  if (!result.valid) {
-    errors.notes = result.error || '';
-  } else {
-    delete errors.notes;
-  }
-}
-
-function validateDateField() {
-  const result = validateDate(formData.purchaseDate);
-  
-  if (!result.valid) {
-    errors.purchaseDate = result.error || '';
-  } else {
-    delete errors.purchaseDate;
-  }
-}
-
+// Methods - Form handling
 async function handleSubmit() {
-  // 驗證所有欄位
-  await validateName();
-  validateStock();
-  validateBudget();
-  validateBrandField();
-  validateSpecificationField();
-  validateNotesField();
-  validateDateField();
-  
-  if (!formData.categoryId) {
-    errors.categoryId = '請選擇類別';
-  } else {
-    delete errors.categoryId;
-  }
-  
+  // Validate all required fields
+  validateField('name');
+  validateField('categoryId');
+  validateField('budget');
+  validateField('usageDays');
+
   if (!isValid.value) {
     return;
   }
-  
-  // 準備提交資料
-  const submitData = {
-    ...formData,
-    // 移除空字串的選填欄位
-    brand: formData.brand?.trim() || undefined,
-    specification: formData.specification?.trim() || undefined,
-    purchaseDate: formData.purchaseDate || undefined,
-    notes: formData.notes?.trim() || undefined
-  };
-  
-  emit('submit', submitData);
+
+  submitting.value = true;
+
+  try {
+    const submitData = {
+      ...formData,
+      brand: formData.brand?.trim() || undefined,
+      spec: formData.spec?.trim() || undefined,
+      notes: formData.notes?.trim() || undefined
+    };
+
+    if (props.mode === 'create') {
+      const id = await createSupply(submitData);
+      if (id) {
+        emit('submit', submitData);
+      }
+    } else if (props.initialData?.id) {
+      const success = await updateSupply(props.initialData.id, submitData);
+      if (success) {
+        emit('submit', submitData);
+      }
+    }
+  } finally {
+    submitting.value = false;
+  }
+}
+
+// Methods - Category management
+async function handleAddCategory() {
+  if (!newCategoryName.value.trim()) {
+    return;
+  }
+
+  const id = await createCategory({
+    name: newCategoryName.value.trim(),
+    description: newCategoryDesc.value.trim() || undefined,
+    isDefault: false
+  });
+
+  if (id) {
+    // 重新載入分類
+    await categoryStore.fetchCategories();
+    
+    // 自動選擇新增的分類
+    formData.categoryId = id;
+    
+    // 關閉對話框並重置表單
+    cancelAddCategory();
+  }
+}
+
+function cancelAddCategory() {
+  showAddCategoryDialog.value = false;
+  newCategoryName.value = '';
+  newCategoryDesc.value = '';
 }
 
 // Lifecycle
-onMounted(() => {
-  // 載入類別
-  categoryStore.fetchCategories();
-  
+onMounted(async () => {
+  // 載入分類
+  await categoryStore.fetchCategories();
+
   // 編輯模式：填入現有資料
-  if (props.mode === 'edit' && props.modelValue) {
+  if (props.mode === 'edit' && props.initialData) {
     Object.assign(formData, {
-      name: props.modelValue.name,
-      categoryId: props.modelValue.categoryId,
-      isConsumable: props.modelValue.isConsumable,
-      currentStock: props.modelValue.currentStock,
-      reorderPoint: props.modelValue.reorderPoint,
-      budget: props.modelValue.budget,
-      brand: props.modelValue.brand,
-      specification: props.modelValue.specification,
-      purchaseDate: props.modelValue.purchaseDate,
-      notes: props.modelValue.notes
+      name: props.initialData.name,
+      categoryId: props.initialData.categoryId,
+      isConsumable: props.initialData.isConsumable,
+      budget: props.initialData.budget,
+      usageDays: props.initialData.usageDays,
+      brand: props.initialData.brand,
+      spec: props.initialData.spec,
+      notes: props.initialData.notes
     });
   }
 });
-
-// Watchers
-watch(isValid, (newVal) => {
-  emit('validation-change', newVal);
-});
-
-watch(() => formData.currentStock, validateStock);
-watch(() => formData.budget, validateBudget);
-watch(() => formData.brand, validateBrandField);
-watch(() => formData.specification, validateSpecificationField);
-watch(() => formData.notes, validateNotesField);
-watch(() => formData.purchaseDate, validateDateField);
 </script>
+
+<style scoped>
+.daily-supply-form {
+  max-width: 900px;
+  margin: 0 auto;
+}
+</style>

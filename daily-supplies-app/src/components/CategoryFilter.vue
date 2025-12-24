@@ -3,17 +3,18 @@
     <label for="category-select" class="text-sm font-medium text-gray-700 whitespace-nowrap">篩選類別：</label>
     <select 
       id="category-select" 
-      :value="selectedCategoryId" 
+      :value="selectedCategoryId ?? ''" 
       @change="handleCategoryChange"
       class="flex-1 max-w-xs px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white cursor-pointer hover:border-blue-400 transition-colors"
     >
+      <option value="">全部分類</option>
       <option 
         v-for="category in categories" 
         :key="category.id" 
         :value="category.id"
       >
         {{ category.name }}
-        <span v-if="category.description">({{ category.description }})</span>
+        <span v-if="category.description"> ({{ category.description }})</span>
       </option>
     </select>
   </div>

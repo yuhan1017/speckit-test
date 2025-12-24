@@ -24,7 +24,11 @@ export const useDailySupplyStore = defineStore('dailySupply', () => {
   });
 
   const suppliesNeedingReorder = computed(() => {
-    return supplies.value.filter(supply => supply.currentStock <= supply.reorderPoint);
+    return supplies.value.filter(supply => 
+      supply.currentStock !== undefined && 
+      supply.reorderPoint !== undefined && 
+      supply.currentStock <= supply.reorderPoint
+    );
   });
 
   // Actions
