@@ -14,15 +14,15 @@
             <p class="text-sm text-gray-500 mt-1">透過購買記錄自動追蹤庫存，輕鬆掌握日用品使用狀況</p>
           </div>
         </div>
-        <router-link 
-          to="/add" 
+        <button
+          @click="showAddDialog = true"
           class="bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap flex items-center gap-2"
         >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
           </svg>
           新增日用品
-        </router-link>
+        </button>
       </div>
     </header>
 
@@ -199,6 +199,18 @@
       </div>
     </div>
     
+    <!-- 新增/編輯對話框 -->
+    <div v-if="showAddDialog || showEditDialog" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
+      <div class="bg-white rounded-lg max-w-4xl w-full my-8">
+        <DailySupplyForm
+          :mode="showAddDialog ? 'create' : 'edit'"
+          :initial-data="editingSupply"
+          @submit="handleFormSubmit"
+          @cancel="closeFormDialog"
+        />
+      </div>
+    </div>
+    
     <!-- 購買對話框 -->
     <PurchaseDialog
       v-if="purchaseModal.show && purchaseModal.supply?.id !== undefined"
@@ -222,14 +234,13 @@
 
 <script setup lang="ts">
 import { onMounted, computed, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { useDailySupplies } from '@/composables/useDailySupplies';
 import { useCategoryStore } from '@/stores/categoryStore';
 import StockAdjustment from '@/components/StockAdjustment.vue';
 import PurchaseDialog from '@/components/PurchaseDialog.vue';
+import DailySupplyForm from '@/components/DailySupplyForm.vue';
 import type { DailySupply, DailySupplyWithMetrics, StockStatus } from '@/types';
 
-const router = useRouter();
 const { 
   suppliesWithMetrics, 
   loadSupplies,
@@ -259,6 +270,9 @@ const purchaseModal = reactive<{
 });
 
 const allSuppliesWithMetrics = ref<DailySupplyWithMetrics[]>([]);
+const showAddDialog = ref(false);
+const showEditDialog = ref(false);
+const editingSupply = ref<DailySupply | undefined>(undefined);
 
 // Type guard
 function hasMetrics(supply: DailySupply | DailySupplyWithMetrics): supply is DailySupplyWithMetrics {
@@ -298,7 +312,8 @@ function handleCategoryChange(categoryId: number | undefined) {
 }
 
 function handleEdit(supply: DailySupply) {
-  router.push(`/edit/${supply.id}`);
+  editingSupply.value = supply;
+  showEditDialog.value = true;
 }
 
 async function handleDelete(supplyId: number) {
@@ -340,6 +355,17 @@ function closePurchaseModal() {
 
 async function handlePurchaseSuccess() {
   closePurchaseModal();
+  await refreshSupplies();
+}
+
+function closeFormDialog() {
+  showAddDialog.value = false;
+  showEditDialog.value = false;
+  editingSupply.value = undefined;
+}
+
+async function handleFormSubmit() {
+  closeFormDialog();
   await refreshSupplies();
 }
 
